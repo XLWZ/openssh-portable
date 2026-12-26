@@ -136,6 +136,22 @@ else
 	AC_MSG_RESULT([no])
 fi
 
+AC_ARG_WITH([ed448],
+	[  --with-ed448            Enable Ed448 key support (default: auto; requires OpenSSL)],
+	[  with_ed448=$withval ],
+	[  with_ed448=auto ]
+)
+case "$with_ed448" in
+yes|auto|no)
+	;;
+*)
+	AC_MSG_ERROR([invalid --with-ed448 value: $with_ed448])
+	;;
+esac
+if test "x$with_ed448" = "xyes" && test "x$openssl" = "xno" ; then
+	AC_MSG_ERROR([--with-ed448 requires OpenSSL])
+fi
+
 use_stack_protector=1
 use_toolchain_hardening=1
 use_retpoline=1
@@ -3403,6 +3419,7 @@ if test "x$openssl" = "xyes" ; then
 	# Check libcrypto ED25519 support
 	AC_CHECK_FUNCS([EVP_PKEY_get_raw_public_key])
 	AC_CHECK_FUNCS([EVP_PKEY_get_raw_private_key])
+	AC_CHECK_FUNCS([EVP_PKEY_eq])
 	AC_MSG_CHECKING([whether OpenSSL has ED25519 support])
 	AC_LINK_IFELSE(
 		[AC_LANG_PROGRAM([[
@@ -3427,6 +3444,86 @@ if test "x$openssl" = "xyes" ; then
 			AC_MSG_RESULT([no])
 		]
 	)
+
+	# Check libcrypto ED448 support. This is enabled by default when
+	# OpenSSL supports it, but may be disabled with --without-ed448.
+	if test "x$with_ed448" != "xno" ; then
+		AC_MSG_CHECKING([whether OpenSSL has ED448 support])
+		AC_RUN_IFELSE(
+			[AC_LANG_PROGRAM([[
+	#include <stdlib.h>
+	#include <string.h>
+	#include <openssl/evp.h>
+	#include <openssl/opensslconf.h>
+	#ifdef OPENSSL_NO_EC
+	# error "OpenSSL has no EC support."
+	#endif
+			]], [[
+			unsigned char buf[57];
+			memset(buf, 0, sizeof(buf));
+			exit(EVP_PKEY_new_raw_private_key(EVP_PKEY_ED448, NULL,
+			    buf, sizeof(buf)) == NULL);
+			]])],
+			[
+				AC_MSG_RESULT([yes])
+				AC_DEFINE([WITH_ED448], [1],
+				    [Ed448 key support])
+				with_ed448=yes
+			],
+			[
+				AC_MSG_RESULT([no])
+				if test "x$with_ed448" = "xyes" ; then
+					AC_MSG_ERROR([Ed448 requested but OpenSSL lacks Ed448 support])
+				fi
+				with_ed448=no
+			],
+			[
+				# Cross-compiling: cannot run the test. Treat
+				# OpenSSL forks that lack Ed448 as unsupported;
+				# for OpenSSL itself fall back to a link test.
+				case "$openssl_impl" in
+				libressl|boringssl|aws-lc)
+					AC_MSG_RESULT([no (cross-compiling)])
+					if test "x$with_ed448" = "xyes" ; then
+						AC_MSG_ERROR([Ed448 requested but OpenSSL lacks Ed448 support])
+					fi
+					with_ed448=no
+					;;
+				*)
+					AC_LINK_IFELSE(
+						[AC_LANG_PROGRAM([[
+			#include <stdlib.h>
+			#include <string.h>
+			#include <openssl/evp.h>
+			#include <openssl/opensslconf.h>
+			#ifdef OPENSSL_NO_EC
+			# error "OpenSSL has no EC support."
+			#endif
+						]], [[
+						unsigned char buf[57];
+						memset(buf, 0, sizeof(buf));
+						exit(EVP_PKEY_new_raw_private_key(EVP_PKEY_ED448, NULL,
+						    buf, sizeof(buf)) == NULL);
+						]])],
+						[
+							AC_MSG_RESULT([yes (cross-compiling)])
+							AC_DEFINE([WITH_ED448], [1],
+							    [Ed448 key support])
+							with_ed448=yes
+						],
+						[
+							AC_MSG_RESULT([no (cross-compiling)])
+							if test "x$with_ed448" = "xyes" ; then
+								AC_MSG_ERROR([Ed448 requested but OpenSSL lacks Ed448 support])
+							fi
+							with_ed448=no
+						]
+					)
+					;;
+				esac
+			]
+		)
+	fi
 
 	case "$openssl_impl" in
 	aws-lc|boringssl)
@@ -6042,4 +6139,3 @@ if test "x$LDNS_MSG" = "xyes" ; then
 	echo "production use until these problems are resolved."
 	echo ""
 fi
-
