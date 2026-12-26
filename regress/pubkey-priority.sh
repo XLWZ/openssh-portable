@@ -102,15 +102,18 @@ agent_normal_cert ED25519
 agent_sk_verify ED25519-SK
 agent_sk_notouch ED25519-SK
 explicit_agent ED25519
-$HOME/.ssh/id_rsa RSA
-$HOME/.ssh/id_ecdsa ECDSA
-$HOME/.ssh/id_ecdsa384_sk 
-$HOME/.ssh/id_ecdsa_sk ECDSA-SK
-$HOME/.ssh/id_ed25519 ED25519
-$HOME/.ssh/id_ed25519_sk
 $HOME/.ssh/id_mldsa44_ed25519
 $HOME/.ssh/id_mldsa87_p384
+$HOME/.ssh/id_ecdsa384_sk 
+$HOME/.ssh/id_ecdsa_sk ECDSA-SK
+$HOME/.ssh/id_ecdsa ECDSA
+$HOME/.ssh/id_ed25519_sk
+$HOME/.ssh/id_ed25519 ED25519
 EOF
+if ${SSH} -Q key-plain | grep -q '^ssh-ed448$'; then
+	echo "$HOME/.ssh/id_ed448" >> $OBJ/prio_implicit.expected
+fi
+echo "$HOME/.ssh/id_rsa RSA" >> $OBJ/prio_implicit.expected
 
 awk '{print $1 " " $2}' <  $OBJ/prio_implicit.out > $OBJ/prio_implicit.got
 if ! cmp $OBJ/prio_implicit.expected $OBJ/prio_implicit.got >/dev/null 2>&1; then

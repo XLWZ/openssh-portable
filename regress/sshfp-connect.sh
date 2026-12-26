@@ -25,13 +25,14 @@ fi
 # Generate expected SSHFP zone file.  This can also be handy to import if
 # you're setting this up from scratch.
 for kt in `$SSH -Q key-plain | grep -v sk- | \
-    egrep '^(ssh-rsa|ecdsa-sha2|ssh-ed25519)'`; do
+    egrep '^(ssh-rsa|ecdsa-sha2|ssh-ed25519|ssh-ed448)'`; do
 	case "$kt" in
 	ssh-rsa)		dnsname=rsa ;;
 	ecdsa-sha2-nistp256)	dnsname=ecdsa256 ;;
 	ecdsa-sha2-nistp384)	dnsname=ecdsa384 ;;
 	ecdsa-sha2-nistp521)	dnsname=ecdsa521 ;;
 	ssh-ed25519)		dnsname=ed25519 ;;
+	ssh-ed448)		dnsname=ed448 ;;
 	*)			fatal "unknown keytype $kt" ;;
 	esac
 	file="${dnsname}_openssh"
@@ -157,6 +158,36 @@ if $SSH -Q key-plain | grep ssh-ed25519 >/dev/null; then
 	for n in ed25519 ed25519-sha1 ed25519-sha256; do
 		trace "sshfp connect $n good fingerprint"
 		algs="$opts -oHostKeyAlgorithms=ssh-ed25519"
+		host="${n}.${TEST_SSH_SSHFP_DOMAIN}"
+		SSH_CONNECTION=`${SSH} $opts $algs $host 'echo $SSH_CONNECTION'`
+		if [ $? -ne 0 ]; then
+			fail "ssh sshfp connect $n failed"
+		fi
+		if [ "$SSH_CONNECTION" != "UNKNOWN 65535 UNKNOWN 65535" ]; then
+			fail "bad SSH_CONNECTION: $SSH_CONNECTION"
+		fi
+
+		trace "sshfp connect $n bad fingerprint"
+		host="${n}-bad.${TEST_SSH_SSHFP_DOMAIN}"
+		if ${SSH} $opts $algs ${host} true 2>/dev/null; then
+			fail "sshfp-connect succeeded with bad SSHFP record"
+		fi
+	done
+fi
+
+if $SSH -Q key-plain | grep ssh-ed448 >/dev/null; then
+	verbose "connect sshfp ed448"
+
+	# Set ed448 host key to match fingerprints above.
+	mv $OBJ/sshd_proxy $OBJ/sshd_proxy.orig
+	$SUDO cp $SRC/ed448_openssh.prv $OBJ/host.ssh-ed448
+	$SUDO chmod 600 $OBJ/host.ssh-ed448
+	sed -e "s|$OBJ/ssh-ed448|$OBJ/host.ssh-ed448|" \
+	    $OBJ/sshd_proxy.orig > $OBJ/sshd_proxy
+
+	for n in ed448 ed448-sha1 ed448-sha256; do
+		trace "sshfp connect $n good fingerprint"
+		algs="$opts -oHostKeyAlgorithms=ssh-ed448"
 		host="${n}.${TEST_SSH_SSHFP_DOMAIN}"
 		SSH_CONNECTION=`${SSH} $opts $algs $host 'echo $SSH_CONNECTION'`
 		if [ $? -ne 0 ]; then

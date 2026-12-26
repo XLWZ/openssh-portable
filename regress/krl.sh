@@ -7,7 +7,7 @@ tid="key revocation lists"
 # w/out OpenSSL.  Populate ktype[2-4] with the other types if supported.
 ktype1=ed25519; ktype2=ed25519; ktype3=ed25519;
 ktype4=ed25519; ktype5=ed25519; ktype6=ed25519;
-ktype7=ed25519
+ktype7=ed25519; ktype8=ed25519
 for t in $SSH_KEYTYPES; do
 	case "$t" in
 		ecdsa*)		ktype2=ecdsa ;;
@@ -15,6 +15,7 @@ for t in $SSH_KEYTYPES; do
 		sk-ssh-ed25519@openssh.com)		ktype5=ed25519-sk ;;
 		sk-ecdsa-sha2-nistp256@openssh.com)	ktype6=ecdsa-sk ;;
 		sk-ecdsa-sha2-nistp384@openssh.com)	ktype7=ecdsa384-sk ;;
+		ssh-ed448)		ktype8=ed448 ;;
 	esac
 done
 
@@ -75,6 +76,7 @@ keygen() {
 	16 | 70 | 540 | 1004)	keytype=$ktype5 ;;
 	32 | 90 | 550 | 1005)	keytype=$ktype6 ;;
 	49 | 799)		keytype=$ktype7 ;;
+	51 | 899)		keytype=$ktype8 ;;
 	esac
 	$SSHKEYGEN -t $keytype -f $f -C "" -N "" > /dev/null \
 		|| fatal "$SSHKEYGEN failed"
