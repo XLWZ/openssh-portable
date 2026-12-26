@@ -179,7 +179,11 @@ main(int argc, char **argv)
 	static char *emptyenv[] = { NULL };
 	struct sshbuf *b;
 	Options options;
+#ifdef WITH_ED448
 #define NUM_KEYTYPES 6
+#else
+#define NUM_KEYTYPES 5
+#endif
 	struct sshkey *keys[NUM_KEYTYPES], *key = NULL;
 	struct passwd *pw;
 	int r, key_fd[NUM_KEYTYPES], i, found, version = 2, fd;
@@ -207,9 +211,15 @@ main(int argc, char **argv)
 	/* XXX This really needs to read sshd_config for the paths */
 	key_fd[i++] = open(_PATH_HOST_ECDSA_KEY_FILE, O_RDONLY);
 	key_fd[i++] = open(_PATH_HOST_ED25519_KEY_FILE, O_RDONLY);
+#ifdef WITH_ED448
+	key_fd[i++] = open(_PATH_HOST_ED448_KEY_FILE, O_RDONLY);
+#endif
 	key_fd[i++] = open(_PATH_HOST_RSA_KEY_FILE, O_RDONLY);
 	key_fd[i++] = open(_PATH_HOST_MLDSA44_ED25519_KEY_FILE, O_RDONLY);
 	key_fd[i++] = open(_PATH_HOST_MLDSA87_P384_KEY_FILE, O_RDONLY);
+	if (i != NUM_KEYTYPES)
+		fatal("host key type count mismatch: %d != %d",
+		    i, NUM_KEYTYPES);
 
 	if ((pw = getpwuid(getuid())) == NULL)
 		fatal("getpwuid failed");
