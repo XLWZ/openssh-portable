@@ -2990,6 +2990,10 @@ fill_default_options(Options * options)
 		    _PATH_SSH_CLIENT_ID_MLDSA44_ED25519, 0);
 		add_identity_file(options, "~/",
 		    _PATH_SSH_CLIENT_ID_MLDSA87_P384, 0);
+#ifdef WITH_ED448
+		add_identity_file(options, "~/",
+		    _PATH_SSH_CLIENT_ID_ED448, 0);
+#endif
 		add_identity_file(options, "~/",
 		    _PATH_SSH_CLIENT_ID_ECDSA384_SK, 0);
 		add_identity_file(options, "~/",
@@ -3000,10 +3004,6 @@ fill_default_options(Options * options)
 		    _PATH_SSH_CLIENT_ID_ED25519_SK, 0);
 		add_identity_file(options, "~/",
 		    _PATH_SSH_CLIENT_ID_ED25519, 0);
-#ifdef WITH_ED448
-		add_identity_file(options, "~/",
-		    _PATH_SSH_CLIENT_ID_ED448, 0);
-#endif
 		add_identity_file(options, "~/",
 		    _PATH_SSH_CLIENT_ID_RSA, 0);
 	}

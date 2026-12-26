@@ -68,7 +68,13 @@
 #include "ssh-pkcs11.h"
 #endif
 
-#define DEFAULT_KEY_TYPE_NAME "ecdsa"
+#ifdef WITH_ED448
+# define DEFAULT_KEY_TYPE_NAME "ed448"
+#elif defined(WITH_OPENSSL)
+# define DEFAULT_KEY_TYPE_NAME "ecdsa"
+#else
+# define DEFAULT_KEY_TYPE_NAME "ed25519"
+#endif
 
 /*
  * Default number of bits in the RSA and ECDSA keys.  These value can be
@@ -247,9 +253,15 @@ ask_filename(struct passwd *pw, const char *prompt)
 	char buf[1024];
 	char *name = NULL;
 
-	if (key_type_name == NULL)
+	if (key_type_name == NULL) {
+#ifdef WITH_ED448
+		name = _PATH_SSH_CLIENT_ID_ED448;
+#elif defined(WITH_OPENSSL)
+		name = _PATH_SSH_CLIENT_ID_ECDSA;
+#else
 		name = _PATH_SSH_CLIENT_ID_ED25519;
-	else {
+#endif
+	} else {
 		switch (sshkey_type_from_shortname(key_type_name)) {
 		case KEY_ECDSA_CERT:
 		case KEY_ECDSA:

@@ -53,10 +53,10 @@
 #define	KEX_DEFAULT_PK_ALG	\
 	"ssh-mldsa44-ed25519-cert," \
 	"ssh-mldsa87-p384-cert," \
+	KEX_ED448_CERT \
 	"ecdsa-sha2-nistp384-cert-v01@openssh.com," \
 	"ecdsa-sha2-nistp521-cert-v01@openssh.com," \
 	"ssh-ed25519-cert-v01@openssh.com," \
-	KEX_ED448_CERT \
 	"ecdsa-sha2-nistp256-cert-v01@openssh.com," \
 	"sk-ecdsa-sha2-nistp384-cert-v01@openssh.com," \
 	"webauthn-sk-ecdsa-sha2-nistp384-cert-v01@openssh.com," \
@@ -67,10 +67,10 @@
 	"rsa-sha2-256-cert-v01@openssh.com," \
 	"ssh-mldsa44-ed25519," \
 	"ssh-mldsa87-p384," \
+	KEX_ED448_PLAIN \
 	"ecdsa-sha2-nistp384," \
 	"ecdsa-sha2-nistp521," \
 	"ssh-ed25519," \
-	KEX_ED448_PLAIN \
 	"ecdsa-sha2-nistp256," \
 	"sk-ecdsa-sha2-nistp384@openssh.com," \
 	"webauthn-sk-ecdsa-sha2-nistp384@openssh.com," \
@@ -103,8 +103,8 @@
 
 /* Not a KEX value, but here so all the algorithm defaults are together */
 #define	SSH_ALLOWED_CA_SIGALGS	\
-	"ssh-ed25519," \
 	KEX_ED448_SIGALG \
+	"ssh-ed25519," \
 	"ecdsa-sha2-nistp256," \
 	"ecdsa-sha2-nistp384," \
 	"ecdsa-sha2-nistp521," \
