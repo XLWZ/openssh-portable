@@ -121,7 +121,7 @@ LTESTS= 	connect \
 		ssh-tty \
 		proxyjump
 
-INTEROP_TESTS=	putty-transfer putty-ciphers putty-kex conch-ciphers
+INTEROP_TESTS=	putty-transfer putty-ciphers putty-kex putty-ed448 conch-ciphers
 INTEROP_TESTS+=	dropbear-ciphers dropbear-kex dropbear-server
 #INTEROP_TESTS+=ssh-com ssh-com-client ssh-com-keygen ssh-com-sftp
 
@@ -134,16 +134,16 @@ CLEANFILES=	*.core actual agent-key.* authorized_keys_${USERNAME} \
 		authorized_principals_${USERNAME} \
 		banner.in banner.out cert_host_key* cert_user_key* \
 		copy.1 copy.2 data ed25519-agent ed25519-agent* \
-		ed25519-agent.pub ed25519 ed25519.pub empty.in \
+		ed25519-agent.pub ed25519 ed25519.pub ed448 ed448.pub empty.in \
 		expect failed-regress.log failed-ssh.log failed-sshd.log \
 		hkr.* host.ecdsa-sha2-nistp256 host.ecdsa-sha2-nistp384 \
-		host.ecdsa-sha2-nistp521 host.ssh-ed25519 \
+		host.ecdsa-sha2-nistp521 host.ssh-ed25519 host.ssh-ed448 \
 		host.ssh-rsa host_ca_key* host_krl_* host_revoked_* key.* \
 		key.ecdsa-* key.ed25519-512 \
 		key.ed25519-512.pub key.rsa-* keys-command-args kh.* askpass \
 		known_hosts known_hosts-cert known_hosts.* krl-* ls.copy \
 		modpipe netcat no_identity_config \
-		pidfile putty.rsa2 ready regress.log remote_pid \
+		pidfile putty.ed448 putty.rsa2 ready regress.log remote_pid \
 		revoked-* rsa rsa-agent rsa-agent.pub rsa.pub rsa_ssh2_cr.prv \
 		rsa_ssh2_crnl.prv scp-ssh-wrapper.exe \
 		scp-ssh-wrapper.scp setuid-allowed sftp-server.log \
