@@ -200,7 +200,7 @@ The type of key to be generated is specified with the
 option.
 If invoked without any arguments,
 .Nm
-will generate an ECDSA key.
+will generate an Ed448 key.
 .Pp
 .Nm
 is also used to generate groups for use in Diffie-Hellman group
@@ -225,6 +225,7 @@ key in
 .Pa ~/.ssh/id_ecdsa_sk ,
 .Pa ~/.ssh/id_ed25519 ,
 .Pa ~/.ssh/id_ed25519_sk ,
+.Pa ~/.ssh/id_ed448 ,
 .Pa ~/.ssh/id_mldsa44_ed25519 ,
 .Pa ~/.ssh/id_mldsa87_p384
 or
@@ -289,7 +290,7 @@ The options are as follows:
 .Bl -tag -width Ds
 .It Fl A
 Generate host keys of all default key types (rsa, ecdsa, mldsa44-ed25519,
-mldsa87-p384 and ed25519) if they do not already exist.
+mldsa87-p384, ed25519 and ed448) if they do not already exist.
 The host keys are generated with the default key file path,
 an empty passphrase, default bits for the key type, and default comment.
 If
@@ -627,12 +628,13 @@ section for details.
 .It Fl t Ar key_type
 Specifies the type of key to create.
 The possible values are
-.Dq ecdsa
-(the default),
+.Dq ecdsa ,
 .Dq ecdsa-sk ,
 .Dq ecdsa384-sk ,
 .Dq ed25519 ,
 .Dq ed25519-sk ,
+.Dq ed448
+(the default),
 .Dq mldsa44-ed25519 ,
 .Dq mldsa87-p384 ,
 or
@@ -1465,6 +1467,7 @@ the built-in USB HID support.
 .It Pa ~/.ssh/id_ecdsa_sk
 .It Pa ~/.ssh/id_ed25519
 .It Pa ~/.ssh/id_ed25519_sk
+.It Pa ~/.ssh/id_ed448
 .It Pa ~/.ssh/id_mldsa44_ed25519
 .It Pa ~/.ssh/id_mldsa87_p384
 .It Pa ~/.ssh/id_rsa
@@ -1484,6 +1487,7 @@ will read these files when a login attempt is made.
 .It Pa ~/.ssh/id_ecdsa_sk.pub
 .It Pa ~/.ssh/id_ed25519.pub
 .It Pa ~/.ssh/id_ed25519_sk.pub
+.It Pa ~/.ssh/id_ed448.pub
 .It Pa ~/.ssh/id_mldsa44_ed25519.pub
 .It Pa ~/.ssh/id_mldsa87_p384.pub
 .It Pa ~/.ssh/id_rsa.pub
