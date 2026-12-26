@@ -711,6 +711,362 @@ sshkey_tests(void)
 	k1 = k2 = NULL;
 	TEST_DONE();
 
+#ifdef WITH_ED448
+	TEST_START("new/free KEY_ED448 and type properties");
+	k1 = sshkey_new(KEY_ED448);
+	ASSERT_PTR_NE(k1, NULL);
+	ASSERT_PTR_EQ(k1->pkey, NULL);
+	ASSERT_INT_EQ(k1->type, KEY_ED448);
+	ASSERT_U_INT_EQ(sshkey_size(k1), 448);
+	ASSERT_STRING_EQ(sshkey_type(k1), "ED448");
+	ASSERT_STRING_EQ(sshkey_ssh_name(k1), "ssh-ed448");
+	ASSERT_INT_EQ(sshkey_is_cert(k1), 0);
+	sshkey_free(k1);
+	k1 = NULL;
+	ASSERT_INT_EQ(sshkey_type_from_name("ssh-ed448"), KEY_ED448);
+	ASSERT_INT_EQ(sshkey_type_from_name(
+	    "ssh-ed448-cert-v01@openssh.com"), KEY_ED448_CERT);
+	ASSERT_INT_EQ(sshkey_type_from_shortname("ed448"), KEY_ED448);
+	ASSERT_INT_EQ(sshkey_type_from_shortname("ED448"), KEY_ED448);
+	ASSERT_INT_EQ(sshkey_type_plain(KEY_ED448_CERT), KEY_ED448);
+	TEST_DONE();
+
+	TEST_START("generate KEY_ED448");
+	ASSERT_INT_EQ(sshkey_generate(KEY_ED448, 448, &k1), 0);
+	ASSERT_PTR_NE(k1, NULL);
+	ASSERT_INT_EQ(k1->type, KEY_ED448);
+	ASSERT_PTR_NE(k1->pkey, NULL);
+	ASSERT_U_INT_EQ(sshkey_size(k1), 448);
+	TEST_DONE();
+
+	TEST_START("copy public / equal KEY_ED448");
+	ASSERT_INT_EQ(sshkey_generate(KEY_ED448, 448, &k2), 0);
+	ASSERT_INT_EQ(sshkey_from_private(k1, &k3), 0);
+	ASSERT_PTR_NE(k3, NULL);
+	ASSERT_INT_EQ(k3->type, KEY_ED448);
+	ASSERT_PTR_NE(k3->pkey, NULL);
+	ASSERT_INT_EQ(sshkey_equal(k1, k2), 0);
+	ASSERT_INT_EQ(sshkey_equal(k1, k3), 1);
+	ASSERT_INT_EQ(sshkey_equal_public(k1, k3), 1);
+	sshkey_free(k2);
+	sshkey_free(k3);
+	k2 = k3 = NULL;
+	sshkey_free(k1);
+	k1 = NULL;
+	TEST_DONE();
+
+	TEST_START("serialize/deserialize KEY_ED448 public and private");
+	ASSERT_INT_EQ(sshkey_generate(KEY_ED448, 448, &k1), 0);
+	b = sshbuf_new();
+	ASSERT_PTR_NE(b, NULL);
+	ASSERT_INT_EQ(sshkey_putb_plain(k1, b), 0);
+	ASSERT_INT_EQ(sshkey_from_blob(sshbuf_ptr(b), sshbuf_len(b), &k2), 0);
+	ASSERT_PTR_NE(k2, NULL);
+	ASSERT_INT_EQ(k2->type, KEY_ED448);
+	ASSERT_INT_EQ(sshkey_equal(k1, k2), 1);
+	sshbuf_reset(b);
+	ASSERT_INT_EQ(sshkey_private_serialize(k1, b), 0);
+	/* Verify the private key is serialized as 114-byte seed || pk */
+	{
+		struct sshbuf *pb = sshbuf_fromb(b);
+		char *ktype = NULL;
+		u_char *pk = NULL, *sk = NULL;
+		size_t pklen = 0, sklen = 0;
+
+		ASSERT_PTR_NE(pb, NULL);
+		ASSERT_INT_EQ(sshbuf_get_cstring(pb, &ktype, NULL), 0);
+		ASSERT_STRING_EQ(ktype, "ssh-ed448");
+		ASSERT_INT_EQ(sshbuf_get_string(pb, &pk, &pklen), 0);
+		ASSERT_INT_EQ(sshbuf_get_string(pb, &sk, &sklen), 0);
+		ASSERT_INT_EQ(sshbuf_len(pb), 0);
+		ASSERT_SIZE_T_EQ(pklen, ED448_PK_SZ);
+		ASSERT_SIZE_T_EQ(sklen, ED448_SK_SZ + ED448_PK_SZ);
+		ASSERT_INT_EQ(memcmp(pk, sk + ED448_SK_SZ, ED448_PK_SZ), 0);
+		free(ktype);
+		freezero(pk, pklen);
+		freezero(sk, sklen);
+		sshbuf_free(pb);
+	}
+	ASSERT_INT_EQ(sshkey_private_deserialize(b, &k3), 0);
+	ASSERT_PTR_NE(k3, NULL);
+	ASSERT_INT_EQ(k3->type, KEY_ED448);
+	ASSERT_INT_EQ(sshkey_equal(k1, k3), 1);
+	sshkey_free(k3);
+	k3 = NULL;
+	sshbuf_reset(b);
+	{
+		u_char pk[ED448_PK_SZ], sk[ED448_SK_SZ];
+		u_char sk114[ED448_SK_SZ + ED448_PK_SZ];
+		size_t pklen = sizeof(pk), sklen = sizeof(sk);
+
+		ASSERT_INT_EQ(EVP_PKEY_get_raw_public_key(k1->pkey, pk,
+		    &pklen), 1);
+		ASSERT_SIZE_T_EQ(pklen, ED448_PK_SZ);
+		ASSERT_INT_EQ(EVP_PKEY_get_raw_private_key(k1->pkey, sk,
+		    &sklen), 1);
+		ASSERT_SIZE_T_EQ(sklen, ED448_SK_SZ);
+		/* Accept the legacy 57-byte raw seed private key format */
+		ASSERT_INT_EQ(sshbuf_put_cstring(b, "ssh-ed448"), 0);
+		ASSERT_INT_EQ(sshbuf_put_string(b, pk, pklen), 0);
+		ASSERT_INT_EQ(sshbuf_put_string(b, sk, sizeof(sk)), 0);
+		ASSERT_INT_EQ(sshkey_private_deserialize(b, &k3), 0);
+		ASSERT_PTR_NE(k3, NULL);
+		ASSERT_INT_EQ(sshkey_equal(k1, k3), 1);
+		sshkey_free(k3);
+		k3 = NULL;
+		sshbuf_reset(b);
+		/* Accept the 114-byte PuTTY-style seed||pubkey format */
+		memcpy(sk114, sk, sizeof(sk));
+		memcpy(sk114 + sizeof(sk), pk, sizeof(pk));
+		ASSERT_INT_EQ(sshbuf_put_cstring(b, "ssh-ed448"), 0);
+		ASSERT_INT_EQ(sshbuf_put_string(b, pk, pklen), 0);
+		ASSERT_INT_EQ(sshbuf_put_string(b, sk114, sizeof(sk114)), 0);
+		ASSERT_INT_EQ(sshkey_private_deserialize(b, &k3), 0);
+		ASSERT_PTR_NE(k3, NULL);
+		ASSERT_INT_EQ(sshkey_equal(k1, k3), 1);
+		sshkey_free(k3);
+		k3 = NULL;
+		sshbuf_reset(b);
+		/* Reject a mismatched pubkey in the trailing 57 bytes */
+		sk114[ED448_SK_SZ] ^= 0x01;
+		ASSERT_INT_EQ(sshbuf_put_cstring(b, "ssh-ed448"), 0);
+		ASSERT_INT_EQ(sshbuf_put_string(b, pk, pklen), 0);
+		ASSERT_INT_EQ(sshbuf_put_string(b, sk114, sizeof(sk114)), 0);
+		ASSERT_INT_EQ(sshkey_private_deserialize(b, &k3),
+		    SSH_ERR_INVALID_FORMAT);
+		ASSERT_PTR_EQ(k3, NULL);
+		sshbuf_reset(b);
+	}
+	sshkey_free(k2);
+	k2 = NULL;
+	sshkey_free(k1);
+	k1 = NULL;
+	sshbuf_free(b);
+	b = NULL;
+	TEST_DONE();
+
+	TEST_START("deserialize rejects mismatched ED448 private key");
+	ASSERT_INT_EQ(sshkey_generate(KEY_ED448, 448, &k1), 0);
+	ASSERT_INT_EQ(sshkey_generate(KEY_ED448, 448, &k2), 0);
+	{
+		u_char pk[ED448_PK_SZ], pk2[ED448_PK_SZ], sk[ED448_SK_SZ];
+		u_char sk114[ED448_SK_SZ + ED448_PK_SZ];
+		size_t pklen = sizeof(pk), pk2len = sizeof(pk2);
+		size_t sklen = sizeof(sk);
+
+		ASSERT_INT_EQ(EVP_PKEY_get_raw_public_key(k1->pkey, pk,
+		    &pklen), 1);
+		ASSERT_SIZE_T_EQ(pklen, ED448_PK_SZ);
+		ASSERT_INT_EQ(EVP_PKEY_get_raw_public_key(k2->pkey, pk2,
+		    &pk2len), 1);
+		ASSERT_SIZE_T_EQ(pk2len, ED448_PK_SZ);
+		ASSERT_INT_EQ(EVP_PKEY_get_raw_private_key(k2->pkey, sk,
+		    &sklen), 1);
+		ASSERT_SIZE_T_EQ(sklen, ED448_SK_SZ);
+		/* Reject mismatched pk and 57-byte raw seed */
+		b = sshbuf_new();
+		ASSERT_PTR_NE(b, NULL);
+		ASSERT_INT_EQ(sshbuf_put_cstring(b, "ssh-ed448"), 0);
+		ASSERT_INT_EQ(sshbuf_put_string(b, pk, pklen), 0);
+		ASSERT_INT_EQ(sshbuf_put_string(b, sk, sklen), 0);
+		ASSERT_INT_EQ(sshkey_private_deserialize(b, &k3),
+		    SSH_ERR_INVALID_FORMAT);
+		ASSERT_PTR_EQ(k3, NULL);
+		sshbuf_free(b);
+		b = NULL;
+		/* Reject mismatched pk and 114-byte seed||pubkey */
+		memcpy(sk114, sk, sizeof(sk));
+		memcpy(sk114 + sizeof(sk), pk2, sizeof(pk2));
+		b = sshbuf_new();
+		ASSERT_PTR_NE(b, NULL);
+		ASSERT_INT_EQ(sshbuf_put_cstring(b, "ssh-ed448"), 0);
+		ASSERT_INT_EQ(sshbuf_put_string(b, pk, pklen), 0);
+		ASSERT_INT_EQ(sshbuf_put_string(b, sk114, sizeof(sk114)), 0);
+		ASSERT_INT_EQ(sshkey_private_deserialize(b, &k3),
+		    SSH_ERR_INVALID_FORMAT);
+		ASSERT_PTR_EQ(k3, NULL);
+		sshbuf_free(b);
+		b = NULL;
+	}
+	sshkey_free(k1);
+	sshkey_free(k2);
+	k1 = k2 = NULL;
+	TEST_DONE();
+
+	TEST_START("sign and verify ED448");
+	ASSERT_INT_EQ(sshkey_generate(KEY_ED448, 448, &k1), 0);
+	ASSERT_INT_EQ(sshkey_generate(KEY_ED448, 448, &k2), 0);
+	signature_tests(k1, k2, NULL);
+	{
+		u_char data[] = "ed448 signature test";
+		u_char *sig = NULL, *sig2 = NULL;
+		size_t len = 0;
+
+		ASSERT_INT_EQ(sshkey_sign(k1, &sig, &len, data,
+		    sizeof(data), NULL, NULL, NULL, 0), 0);
+		ASSERT_PTR_NE(sig, NULL);
+		ASSERT_INT_EQ(sshkey_verify(k1, sig, len, data,
+		    sizeof(data), NULL, 0, NULL), 0);
+		/* Wrong public key must fail */
+		ASSERT_INT_EQ(sshkey_verify(k2, sig, len, data,
+		    sizeof(data), NULL, 0, NULL), SSH_ERR_SIGNATURE_INVALID);
+		/* Corrupted signature must fail */
+		sig[len - 1] ^= 0x01;
+		ASSERT_INT_EQ(sshkey_verify(k1, sig, len, data,
+		    sizeof(data), NULL, 0, NULL), SSH_ERR_SIGNATURE_INVALID);
+		sig[len - 1] ^= 0x01;
+		/* Trailing data after the signature blob must be rejected */
+		ASSERT_PTR_NE(sig2 = malloc(len + 1), NULL);
+		memcpy(sig2, sig, len);
+		sig2[len] = 0;
+		ASSERT_INT_EQ(sshkey_verify(k1, sig2, len + 1, data,
+		    sizeof(data), NULL, 0, NULL),
+		    SSH_ERR_UNEXPECTED_TRAILING_DATA);
+		free(sig2);
+		free(sig);
+	}
+	sshkey_free(k1);
+	sshkey_free(k2);
+	k1 = k2 = NULL;
+	TEST_DONE();
+
+	TEST_START("certify key ED448");
+	ASSERT_INT_EQ(sshkey_generate(KEY_ED448, 448, &k1), 0);
+	ASSERT_INT_EQ(sshkey_generate(KEY_ED448, 448, &k2), 0);
+	ASSERT_INT_EQ(sshkey_to_certified(k1), 0);
+	ASSERT_PTR_NE(k1->cert, NULL);
+	ASSERT_INT_EQ(k1->type, KEY_ED448_CERT);
+	k1->cert->type = SSH2_CERT_TYPE_USER;
+	k1->cert->serial = 1234;
+	k1->cert->key_id = strdup("estragon");
+	ASSERT_PTR_NE(k1->cert->key_id, NULL);
+	k1->cert->principals = calloc(1, sizeof(*k1->cert->principals));
+	ASSERT_PTR_NE(k1->cert->principals, NULL);
+	k1->cert->principals[0] = strdup("test");
+	ASSERT_PTR_NE(k1->cert->principals[0], NULL);
+	k1->cert->nprincipals = 1;
+	k1->cert->valid_after = 0;
+	k1->cert->valid_before = (uint64_t)-1;
+	ASSERT_INT_EQ(sshkey_from_private(k2, &k1->cert->signature_key), 0);
+	ASSERT_INT_EQ(sshkey_certify(k1, k2, NULL, NULL, NULL), 0);
+	b = sshbuf_new();
+	ASSERT_PTR_NE(b, NULL);
+	ASSERT_INT_EQ(sshkey_putb(k1, b), 0);
+	ASSERT_INT_EQ(sshkey_from_blob(sshbuf_ptr(b), sshbuf_len(b), &k3), 0);
+	ASSERT_PTR_NE(k3, NULL);
+	ASSERT_INT_EQ(k3->type, KEY_ED448_CERT);
+	ASSERT_INT_EQ(sshkey_equal_public(k1, k3), 1);
+	ASSERT_INT_EQ(k3->cert->serial, 1234);
+	sshkey_free(k3);
+	k3 = NULL;
+	sshbuf_reset(b);
+	ASSERT_INT_EQ(sshkey_private_serialize(k1, b), 0);
+	ASSERT_INT_EQ(sshkey_private_deserialize(b, &k3), 0);
+	ASSERT_PTR_NE(k3, NULL);
+	ASSERT_INT_EQ(k3->type, KEY_ED448_CERT);
+	ASSERT_INT_EQ(sshkey_equal(k1, k3), 1);
+	sshkey_free(k3);
+	k3 = NULL;
+	sshbuf_reset(b);
+	/*
+	 * Certificate private blob with a private key that doesn't match
+	 * the certificate's public key must be rejected.
+	 */
+	{
+		u_char pk[ED448_PK_SZ], sk[ED448_SK_SZ];
+		size_t pklen = sizeof(pk), sklen = sizeof(sk);
+
+		ASSERT_INT_EQ(sshkey_generate(KEY_ED448, 448, &k4), 0);
+		ASSERT_INT_EQ(EVP_PKEY_get_raw_public_key(k4->pkey, pk,
+		    &pklen), 1);
+		ASSERT_INT_EQ(EVP_PKEY_get_raw_private_key(k4->pkey, sk,
+		    &sklen), 1);
+		ASSERT_INT_EQ(sshbuf_put_cstring(b,
+		    "ssh-ed448-cert-v01@openssh.com"), 0);
+		ASSERT_INT_EQ(sshbuf_put_stringb(b, k1->cert->certblob), 0);
+		ASSERT_INT_EQ(sshbuf_put_string(b, pk, pklen), 0);
+		ASSERT_INT_EQ(sshbuf_put_string(b, sk, sklen), 0);
+		ASSERT_INT_EQ(sshkey_private_deserialize(b, &k3),
+		    SSH_ERR_KEY_CERT_MISMATCH);
+		ASSERT_PTR_EQ(k3, NULL);
+		sshkey_free(k4);
+		k4 = NULL;
+	}
+	sshkey_free(k1);
+	sshkey_free(k2);
+	k1 = k2 = NULL;
+	sshbuf_free(b);
+	b = NULL;
+	TEST_DONE();
+
+	TEST_START("ED448 OpenSSH and PKCS8 private file formats");
+	ASSERT_INT_EQ(sshkey_generate(KEY_ED448, 448, &k1), 0);
+	b = sshbuf_new();
+	ASSERT_PTR_NE(b, NULL);
+	{
+		char *comment = NULL;
+
+		ASSERT_INT_EQ(sshkey_private_to_fileblob(k1, b, "",
+		    "ed448 comment", SSHKEY_PRIVATE_OPENSSH, NULL, 0), 0);
+		ASSERT_INT_EQ(sshkey_parse_private_fileblob_type(b,
+		    KEY_UNSPEC, "", &k2, &comment), 0);
+		ASSERT_PTR_NE(k2, NULL);
+		ASSERT_INT_EQ(k2->type, KEY_ED448);
+		ASSERT_INT_EQ(sshkey_equal(k1, k2), 1);
+		ASSERT_STRING_EQ(comment, "ed448 comment");
+		free(comment);
+		sshkey_free(k2);
+		k2 = NULL;
+	}
+	sshbuf_reset(b);
+	ASSERT_INT_EQ(sshkey_private_to_fileblob(k1, b, "passphrase",
+	    "ed448 comment", SSHKEY_PRIVATE_PKCS8, NULL, 0), 0);
+	ASSERT_INT_EQ(sshkey_parse_private_fileblob_type(b, KEY_ED448,
+	    "passphrase", &k2, NULL), 0);
+	ASSERT_PTR_NE(k2, NULL);
+	ASSERT_INT_EQ(k2->type, KEY_ED448);
+	ASSERT_INT_EQ(sshkey_equal(k1, k2), 1);
+	sshkey_free(k2);
+	k2 = NULL;
+	sshbuf_reset(b);
+	ASSERT_INT_EQ(sshkey_private_to_fileblob(k1, b, "",
+	    "ed448 comment", SSHKEY_PRIVATE_PEM, NULL, 0),
+	    SSH_ERR_INVALID_FORMAT);
+	sshkey_free(k1);
+	k1 = NULL;
+	sshbuf_free(b);
+	b = NULL;
+	TEST_DONE();
+
+	TEST_START("ED448 shielded key operations");
+	ASSERT_INT_EQ(sshkey_generate(KEY_ED448, 448, &k1), 0);
+	ASSERT_INT_EQ(sshkey_from_private(k1, &k2), 0);
+	ASSERT_INT_EQ(sshkey_shield_private(k1), 0);
+	ASSERT_INT_EQ(sshkey_is_shielded(k1), 1);
+	{
+		u_char data[] = "ed448 shielded";
+		u_char *sig = NULL;
+		size_t len = 0;
+
+		ASSERT_INT_EQ(sshkey_sign(k1, &sig, &len, data,
+		    sizeof(data), NULL, NULL, NULL, 0), 0);
+		ASSERT_INT_EQ(sshkey_is_shielded(k1), 1);
+		ASSERT_INT_EQ(sshkey_verify(k2, sig, len, data,
+		    sizeof(data), NULL, 0, NULL), 0);
+		free(sig);
+	}
+	ASSERT_INT_EQ(sshkey_unshield_private(k1), 0);
+	ASSERT_INT_EQ(sshkey_is_shielded(k1), 0);
+	sshkey_free(k1);
+	sshkey_free(k2);
+	k1 = k2 = NULL;
+	TEST_DONE();
+	/* Later tests expect a reusable, empty buffer here. */
+	if (b == NULL)
+		b = sshbuf_new();
+	ASSERT_PTR_NE(b, NULL);
+#endif /* WITH_ED448 */
+
 #ifdef WITH_OPENSSL
 	TEST_START("sign and verify MLDSA87-P384");
 	k1 = get_private("mldsa87_p384_1");
