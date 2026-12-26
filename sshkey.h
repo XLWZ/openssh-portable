@@ -28,6 +28,10 @@
 
 #include <sys/types.h>
 
+#if defined(WITH_ED448) && !defined(WITH_OPENSSL)
+# error "WITH_ED448 requires WITH_OPENSSL"
+#endif
+
 #ifdef WITH_OPENSSL
 #include <openssl/rsa.h>
 #include <openssl/ec.h>
@@ -67,6 +71,8 @@ enum sshkey_types {
 	KEY_MLDSA87_P384_CERT,
 	KEY_ECDSA_P384_SK,
 	KEY_ECDSA_P384_SK_CERT,
+	KEY_ED448,
+	KEY_ED448_CERT,
 	KEY_UNSPEC
 };
 
@@ -149,6 +155,10 @@ struct sshkey {
 
 #define	ED25519_SK_SZ	crypto_sign_ed25519_SECRETKEYBYTES
 #define	ED25519_PK_SZ	crypto_sign_ed25519_PUBLICKEYBYTES
+
+#define	ED448_SK_SZ	57
+#define	ED448_PK_SZ	57
+#define	ED448_SIG_SZ	114
 
 /* Additional fields contained in signature */
 struct sshkey_sig_details {

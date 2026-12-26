@@ -103,7 +103,7 @@ LIBSSH_OBJS=${LIBOPENSSH_OBJS} \
 	msg.o dns.o entropy.o gss-genr.o umac.o umac128.o \
 	smult_curve25519_ref.o \
 	poly1305.o chacha.o cipher-chachapoly.o cipher-chachapoly-libcrypto.o \
-	ssh-ed25519.o digest-openssl.o digest-libc.o \
+	ssh-ed25519.o ssh-ed448.o digest-openssl.o digest-libc.o \
 	libcrux-mlkem-mldsa.o ssh-mldsa-eddsa.o ssh-mldsa-ecdsa.o \
 	hmac.o ed25519.o ed25519-openssl.o \
 	kex.o kex-names.o kexdh.o kexgex.o kexecdh.o kexc25519.o \
@@ -195,6 +195,7 @@ PATHSUBS	= \
 	-e 's|/etc/ssh/ssh_host_ecdsa_key|$(sysconfdir)/ssh_host_ecdsa_key|g' \
 	-e 's|/etc/ssh/ssh_host_rsa_key|$(sysconfdir)/ssh_host_rsa_key|g' \
 	-e 's|/etc/ssh/ssh_host_ed25519_key|$(sysconfdir)/ssh_host_ed25519_key|g' \
+	-e 's|/etc/ssh/ssh_host_ed448_key|$(sysconfdir)/ssh_host_ed448_key|g' \
 	-e 's|/etc/ssh/ssh_host_mldsa44_ed25519_key|$(sysconfdir)/ssh_host_mldsa44_ed25519_key|g' \
 	-e 's|/etc/ssh/ssh_host_mldsa87_p384_key|$(sysconfdir)/ssh_host_mldsa87_p384_key|g' \
 	-e 's|/var/run/sshd.pid|$(piddir)/sshd.pid|g' \
